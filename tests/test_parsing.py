@@ -134,6 +134,35 @@ def test_parse_container_page_text_renders_page_editor_content():
     ]
 
 
+def test_parse_container_page_text_marks_nested_accordion_levels():
+    # Nesting as on the Entrepreneurship Basics course page (2026-12-16): an
+    # outer section whose only content is further accordions. Flat "## "
+    # captions made the outer section look empty.
+    html = """
+    <div id="il_center_col">
+      <div class="ilc_va_cntr_AccordCntr">
+        <div class="ilc_va_ihead_AccordIHead"><div class="ilc_va_ihcap_AccordIHeadCap">General Course Information</div></div>
+        <div class="il_VAccordionContentDef ilAccHideContent">
+          <div class="ilc_va_cntr_AccordCntr">
+            <div class="ilc_va_ihead_AccordIHead"><div class="ilc_va_ihcap_AccordIHeadCap">Important Dates</div></div>
+            <div class="il_VAccordionContentDef"><p class="ilc_Paragraph">Video Pitch: 18.12., 23:55</p></div>
+          </div>
+        </div>
+        <div class="ilc_va_ihead_AccordIHead"><div class="ilc_va_ihcap_AccordIHeadCap">Grading</div></div>
+        <div class="il_VAccordionContentDef"><p class="ilc_Paragraph">Report 50 %</p></div>
+      </div>
+    </div>
+    """
+
+    assert parse_container_page_text(html, "https://ilias.example.edu").splitlines() == [
+        "## General Course Information",
+        "### Important Dates",
+        "Video Pitch: 18.12., 23:55",
+        "## Grading",
+        "Report 50 %",
+    ]
+
+
 def test_parse_container_page_text_is_empty_without_page_content():
     html = """
     <div id="il_center_col">
