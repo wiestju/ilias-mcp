@@ -107,7 +107,8 @@ def read_container_page(ref_id: str) -> str:
     the item list — typically a welcome text, lecture times and rooms, exam
     dates and registration periods, tutorial info — given the container's
     ref_id (as for list_container). Collapsed accordion sections are
-    included, their captions marked with "## "; link targets follow the
+    included, their captions marked with "## " and one more "#" per nested
+    level ("### " for a section inside a section); link targets follow the
     link text in parentheses. Returns an empty string if the page has no
     such text. Embedded images are not captured."""
     return _get_client().read_container_page(ref_id)

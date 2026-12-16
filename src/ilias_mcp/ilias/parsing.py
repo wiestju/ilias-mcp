@@ -190,9 +190,15 @@ _BLOCK_TAGS = frozenset(
 )
 _HEADING_TAGS = frozenset(f"h{level}" for level in range(1, 7))
 _ACCORDION_HEAD_CLASS = "ilc_va_ihcap_AccordIHeadCap"
+_ACCORDION_CONTAINER_CLASS = "ilc_va_cntr_AccordCntr"
 
 
-def _render_text(node: Tag, base_url: str, out: list[str]) -> None:
+def _render_text(node: Tag, base_url: str, out: list[str], depth: int = 0) -> None:
+    """Append ``node``'s text to ``out``. ``depth`` counts the accordions
+    the node sits in: ILIAS course pages nest them (a "General Course
+    Information" section holding "Important Dates", ...), so a caption gets
+    one "#" per level ("## " top level, "### " one level down) and a reader
+    can tell a section with sub-sections from an empty one."""
     for child in node.children:
         if isinstance(child, NavigableString):
             # Exact type only: ILIAS's page editor leaves marker comments
@@ -206,17 +212,20 @@ def _render_text(node: Tag, base_url: str, out: list[str]) -> None:
         if child.name == "br":
             out.append("\n")
             continue
-        is_heading = child.name in _HEADING_TAGS or _ACCORDION_HEAD_CLASS in child.get(
-            "class", []
-        )
+        classes = child.get("class", [])
+        is_caption = _ACCORDION_HEAD_CLASS in classes
+        is_heading = child.name in _HEADING_TAGS or is_caption
         is_block = child.name in _BLOCK_TAGS
         if is_block:
             out.append("\n")
-        if is_heading:
+        if is_caption:
+            out.append("#" * (max(depth, 1) + 1) + " ")
+        elif is_heading:
             out.append("## ")
         elif child.name == "li":
             out.append("- ")
-        _render_text(child, base_url, out)
+        child_depth = depth + 1 if _ACCORDION_CONTAINER_CLASS in classes else depth
+        _render_text(child, base_url, out, child_depth)
         href = child.get("href") if child.name == "a" else None
         if href and not href.startswith(("#", "javascript:")):
             out.append(f" ({urljoin(base_url + '/', href)})")
@@ -228,7 +237,8 @@ def parse_container_page_text(html: str, base_url: str) -> str:
     """Extract the authored page text (welcome text, schedule, accordion
     sections, ...) that a course/folder shows above its item list, as plain
     text — one line per paragraph, accordion captions and headings prefixed
-    with "## ", list entries with "- ", link targets appended in parentheses.
+    with "## " (one more "#" per nested accordion level), list entries with
+    "- ", link targets appended in parentheses.
 
     Returns an empty string for a container without any such text. Markup
     confirmed live against a real KIT course page on 2026-10-05: the
@@ -250,7 +260,7 @@ def parse_container_page_text(html: str, base_url: str) -> str:
     parts: list[str] = []
     _render_text(center, base_url, parts)
     lines = (" ".join(line.split()) for line in "".join(parts).split("\n"))
-    return "\n".join(line for line in lines if line and line not in ("##", "-"))
+    return "\n".join(line for line in lines if line.strip("#-"))
 
 
 _ASS_ID_RE = re.compile(r"ass_id=(\d+)")
